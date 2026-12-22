@@ -2,19 +2,16 @@
 // Copyright (C) 2024  Joshua Ferris
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/auth";
-import { createSnapshotFile, loadProject, saveProjectMeta } from "@/lib/google/drive";
+import { getBackend, unauthorized } from "@/lib/storage";
 import { Snapshot } from "@/lib/project/schema";
 
 type Params = { params: Promise<{ projectId: string; docId: string }> };
 
 export async function POST(req: NextRequest, { params }: Params) {
-  const session = await auth();
-  if (!session?.accessToken) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const storage = await getBackend();
+  if (!storage) return unauthorized();
   const { projectId, docId } = await params;
-  const project = await loadProject(session.accessToken, projectId);
+  const project = await storage.loadProject(projectId);
   if (!project) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   const { name, content, nodeId } = await req.json();
@@ -22,8 +19,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     return NextResponse.json({ error: "name, content, and nodeId are required" }, { status: 400 });
   }
 
-  const driveId = await createSnapshotFile(
-    session.accessToken,
+  const driveId = await storage.createSnapshot(
     project.driveRootId,
     `${docId}_${Date.now()}`,
     content
@@ -42,7 +38,7 @@ export async function POST(req: NextRequest, { params }: Params) {
     snapshots: { ...project.snapshots, [nodeId]: [...existing, snapshot] },
     modified: new Date().toISOString(),
   };
-  await saveProjectMeta(session.accessToken, project.driveRootId, updated);
+  await storage.saveProject(updated);
 
   return NextResponse.json({ snapshot });
 }

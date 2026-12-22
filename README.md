@@ -142,6 +142,22 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000), sign in with Google, and create your first project.
 
+#### Local vault mode (no Google account) — experimental
+
+Cavafy can also keep projects as plain folders of Markdown files on your own machine, for example inside an Obsidian vault. No Google setup is needed for this mode.
+
+```bash
+CAVAFY_VAULT=~/Documents/MyVault/Novels npm run dev:local
+```
+
+Open [http://localhost:3000](http://localhost:3000). Each project is a folder in `CAVAFY_VAULT`; scenes are `.md` files you can also open and edit in Obsidian. See [Data model (local vault layout)](#data-model-local-vault-layout).
+
+Local mode has no sign-in, so `dev:local` listens on `127.0.0.1` only and the server rejects requests not addressed to `localhost`. Don't expose it to a network.
+
+Editing the same scene in Obsidian and Cavafy is safe: Cavafy picks up outside edits when you switch back to its window, and if you had unsaved typing it pauses autosave and asks whether to use the file's version (your text is kept as a `… (conflicted copy …).md` next to it) or keep yours.
+
+Known limits for now: renaming or moving a scene in Obsidian breaks its link in Cavafy's binder, and renaming in Cavafy's binder doesn't rename the file.
+
 ---
 
 ### 6. Deploy to Vercel
@@ -181,12 +197,15 @@ src/
     workspace/                # Top nav, view routing, word count widget, offline banner
   lib/
     cache/db.ts               # IndexedDB wrapper (documents, projects, pending writes, elements)
-    google/drive.ts           # Google Drive API client
+    storage/                  # Where projects live: StorageBackend interface + backends
+      google-drive.ts         #   Google Drive (hosted mode)
+      vault.ts                #   Local folder of Markdown files (local mode)
+      markdown.ts             #   Editor HTML <-> Markdown conversion
     pieces/migration.ts       # One-time migration: Characters/Places folders → Pieces
     project/schema.ts         # TypeScript types for all project data
   store/project.ts            # Zustand store
   auth.ts                     # NextAuth v5 config
-  middleware.ts               # Auth redirect guard
+  middleware.ts               # Auth redirect guard (localhost guard in local mode)
 ```
 
 ## Data model (Google Drive layout)
@@ -205,6 +224,24 @@ My Drive/
       Characters/
       Research/
 ```
+
+## Data model (local vault layout)
+
+```
+$CAVAFY_VAULT/
+  [Your Project Name]/
+    .cavafy/                  <- hidden from Obsidian
+      project.json            <- binder tree, metadata, labels, statuses, plot grid
+      snapshots/              <- snapshot copies (HTML)
+      trash/                  <- deleted items are moved here, not erased
+    Manuscript/
+      Chapter 1/
+        Scene 1.md            <- Markdown; any YAML frontmatter you add is kept
+    Characters/
+    Research/
+```
+
+Formatting maps to Obsidian Markdown: `**bold**`, `*italic*`, `~~strike~~`, `==highlight==`; underline is kept as `<u>…</u>`.
 
 ---
 

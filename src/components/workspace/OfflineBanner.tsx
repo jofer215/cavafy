@@ -4,7 +4,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { pendingQueue } from "@/lib/cache/db";
+import { pendingQueue, type PendingWrite } from "@/lib/cache/db";
 import { WifiOff, RefreshCw, CheckCircle } from "lucide-react";
 
 type SyncState = "idle" | "offline" | "syncing" | "synced";
@@ -26,7 +26,18 @@ export function OfflineBanner() {
     setSyncState("syncing");
     let failed = 0;
 
+    // Every queued write is a PUT of a whole document or project, so only the
+    // newest per URL matters (the queue is in insertion order). Replaying older
+    // ones would also trip conflict detection: they all carry the version from
+    // before going offline.
+    const latest = new Map<string, PendingWrite>();
     for (const write of writes) {
+      const superseded = latest.get(write.url);
+      if (superseded?.id != null) await pendingQueue.delete(superseded.id);
+      latest.set(write.url, write);
+    }
+
+    for (const write of latest.values()) {
       try {
         const res = await fetch(write.url, {
           method: write.method,

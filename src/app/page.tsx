@@ -5,12 +5,14 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import Link from "next/link";
 import { signIn } from "@/auth";
+import { isLocalMode } from "@/lib/storage/mode";
 import {
   BookOpen, FolderOpen, Layout, Table2, Grid3x3,
   FileText, Tag, Lock
 } from "lucide-react";
 
 export default async function Home() {
+  if (isLocalMode()) redirect("/projects");
   const session = await auth();
   if (session) redirect("/projects");
 
