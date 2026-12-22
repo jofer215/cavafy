@@ -218,7 +218,7 @@ export function BinderItem({ node, depth = 0 }: BinderItemProps) {
                   e.stopPropagation();
                   setShowMenu(false);
                   const label = isFolder ? "folder and all its contents" : "document";
-                  if (!confirm(`Delete "${node.title}"? This will remove the ${label} from the binder. The file will remain in Google Drive.`)) return;
+                  if (!confirm(`Delete "${node.title}"? This will remove the ${label} from the binder. The file itself is not deleted.`)) return;
                   deleteNode(node.id);
                   await save();
                 }}

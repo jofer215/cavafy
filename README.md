@@ -1,16 +1,20 @@
 # Cavafy
 
-An open-source novel writing application for serious writers, powered by Google Drive.
+An open-source novel writing application for serious writers.
 
-Write from anywhere — Mac, iPad, Linux, or any browser — with your work always organized and safe in your own Google Drive.
+Your work stays yours, in one of two places:
+
+- **On your own computer** as plain Markdown files, in a folder you can also open in [Obsidian](https://obsidian.md) or any text editor. No account needed.
+- **In your Google Drive** as native Google Docs. Write from anywhere: Mac, iPad, Linux, or any browser.
 
 ---
 
 ## Features
 
-- **Google OAuth** — sign in with your Google account; all files live in *your* Drive, not ours
+- **Two ways to store your work** — local Markdown files (Obsidian-compatible, no account) or your own Google Drive (sign in with Google)
+- **Obsidian-friendly** — scenes are `.md` files with frontmatter kept intact; edit the same scene in Obsidian and Cavafy without losing either side's changes
 - **Binder** — collapsible tree (folders, chapters, scenes) with drag-to-reorder, rename, active/inactive toggle, archive folder, and label color-coding
-- **TipTap editor** — prose editor with auto-save to Google Drive every 1.5s; documents are native Google Docs editable from any browser
+- **TipTap editor** — prose editor with auto-save every 1.5s; in Google Drive mode documents are native Google Docs editable from any browser
 - **Union view** — select a folder to read all its scenes as one continuous scroll
 - **Inspector** — per-document status, label, synopsis, notes, tags, references, and snapshots
 - **Tags & References** — `@pov`, `@char`, `@location`, `@plot` etc. per scene; References panel shows every scene a tag value appears in
@@ -51,21 +55,27 @@ Write from anywhere — Mac, iPad, Linux, or any browser — with your work alwa
 - [ ] Research Board — collect reference material, links, and images per project
 - [ ] Planning Board — outlining and story structure tools
 - [ ] Manuscript Board — kanban-style scene and chapter status tracker
-- [ ] Alternative storage backends — local filesystem and self-hosted options
+- [x] Local storage — projects as Markdown files on your computer, Obsidian-compatible (experimental)
+- [ ] Local mode: live updates when files change in Obsidian
+- [ ] Local mode: survive renaming/moving scenes outside Cavafy; pick up new files
+- [ ] Local mode: one-command launcher (`npx cavafy ~/Vault`) and a desktop app
+- [ ] Self-hosted storage options
 
 ---
 
 ## Getting Started
 
-### Prerequisites
+Cavafy runs in one of two modes. Pick one:
 
-- **Node.js 18+** and npm
-- A **Google account**
-- A **Google Cloud project** (free)
+| | **Option A: Local (Obsidian)** | **Option B: Google Drive** |
+|---|---|---|
+| Where your work lives | Markdown files in a folder on this computer | Google Docs in your Google Drive |
+| Account needed | None | Google account + a free Google Cloud project |
+| Setup | About 2 minutes | About 15 minutes |
+| Use from | This computer's browser | Any device, or deploy for others |
+| Status | Experimental | Stable |
 
----
-
-### 1. Clone and install
+Both need **Node.js 18+** and npm, and start the same way:
 
 ```bash
 git clone https://github.com/jofer215/cavafy.git
@@ -75,9 +85,53 @@ npm install
 
 ---
 
-### 2. Google Cloud setup
+### Option A: Local mode with Obsidian
 
-#### Create OAuth credentials
+#### 1. Choose a folder for your projects
+
+Any folder works. To use Obsidian, pick one inside your vault, for example `~/Documents/MyVault/Novels`. Create it if it doesn't exist yet.
+
+#### 2. Start Cavafy
+
+```bash
+CAVAFY_VAULT=~/Documents/MyVault/Novels npm run dev:local
+```
+
+Open [http://localhost:3000](http://localhost:3000) and create a project. No sign-in, no `.env.local` and no Google setup are needed.
+
+To skip typing the path each time, add `CAVAFY_VAULT=/full/path/to/folder` to `.env.local` and just run `npm run dev:local`. Use `dev:local`, not `dev`, so the server only listens on this computer.
+
+If startup fails with a certificate error, see [macOS TLS fix](#macos-tls-fix-if-needed): Cavafy still downloads its fonts from Google Fonts when it starts.
+
+#### 3. Open it in Obsidian (optional)
+
+Open your vault in Obsidian as usual. Each Cavafy project is a folder, and each scene is a `.md` file:
+
+```
+Novels/
+  My Novel/
+    Manuscript/
+      Chapter 1/
+        Scene 1.md
+    Characters/
+    Research/
+```
+
+- **Safe to do in Obsidian:** edit scene text, add properties (frontmatter), and add your own notes anywhere. Cavafy keeps the frontmatter when it saves.
+- **Editing the same scene in both apps:** Cavafy picks up Obsidian's edits when you switch back to its window. If you'd typed in Cavafy meanwhile, it pauses autosave and asks whether to use the file's version or keep yours. Whichever you choose, the other text is never thrown away: it is saved as `Scene 1 (conflicted copy …).md` next to the scene.
+- **Don't rename or move scenes in Obsidian yet.** Cavafy's binder loses track of a moved file. Reorder and rename in Cavafy instead (renaming there changes the title shown, not the file name).
+- **Deleting in Cavafy's binder keeps the file.** It only removes the item from the binder; delete the file yourself if you want it gone.
+- **Leave the hidden `.cavafy/` folder alone.** It holds the binder order, metadata and snapshots. Obsidian hides it by default.
+
+Formatting maps to Obsidian Markdown: `**bold**`, `*italic*`, `~~strike~~` and `==highlight==`. Underline is kept as `<u>…</u>`.
+
+> **Security:** local mode has no sign-in. `npm run dev:local` listens on `127.0.0.1` only, and the server rejects requests not addressed to `localhost`. Don't expose it to a network.
+
+---
+
+### Option B: Google Drive mode
+
+#### 1. Google Cloud setup
 
 1. Go to [Google Cloud Console](https://console.cloud.google.com/) and create a new project (e.g. `cavafy-dev`)
 2. Navigate to **APIs & Services → Library** and enable **Google Drive API**
@@ -92,9 +146,7 @@ npm install
    - Authorized redirect URIs: `http://localhost:3000/api/auth/callback/google`
 5. Copy the **Client ID** and **Client Secret**
 
----
-
-### 3. Environment variables
+#### 2. Environment variables
 
 Create `.env.local` in the project root:
 
@@ -116,25 +168,7 @@ AUTH_SECRET=your-random-secret
 NEXTAUTH_URL=http://localhost:3000
 ```
 
----
-
-### 4. macOS TLS fix (if needed)
-
-On macOS, Node.js may fail to verify Google's SSL certificate if you have a VPN, iCloud Private Relay, or certain network extensions active. The `npm run dev` script already sets `NODE_EXTRA_CA_CERTS` automatically, but you need to generate the cert bundle once:
-
-```bash
-security export -t certs -f pemseq \
-  -k /System/Library/Keychains/SystemRootCertificates.keychain \
-  > ~/.cavafy-ca-bundle.pem
-```
-
-You only need to do this once (or after a macOS update if the issue recurs).
-
-**Linux/Windows:** Not needed — Node.js uses the system cert store by default on those platforms. Remove the `NODE_EXTRA_CA_CERTS=...` prefix from the `dev` script in `package.json` if it causes problems.
-
----
-
-### 5. Run locally
+#### 3. Run
 
 ```bash
 npm run dev
@@ -142,25 +176,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000), sign in with Google, and create your first project.
 
-#### Local vault mode (no Google account) — experimental
-
-Cavafy can also keep projects as plain folders of Markdown files on your own machine, for example inside an Obsidian vault. No Google setup is needed for this mode.
-
-```bash
-CAVAFY_VAULT=~/Documents/MyVault/Novels npm run dev:local
-```
-
-Open [http://localhost:3000](http://localhost:3000). Each project is a folder in `CAVAFY_VAULT`; scenes are `.md` files you can also open and edit in Obsidian. See [Data model (local vault layout)](#data-model-local-vault-layout).
-
-Local mode has no sign-in, so `dev:local` listens on `127.0.0.1` only and the server rejects requests not addressed to `localhost`. Don't expose it to a network.
-
-Editing the same scene in Obsidian and Cavafy is safe: Cavafy picks up outside edits when you switch back to its window, and if you had unsaved typing it pauses autosave and asks whether to use the file's version (your text is kept as a `… (conflicted copy …).md` next to it) or keep yours.
-
-Known limits for now: renaming or moving a scene in Obsidian breaks its link in Cavafy's binder, and renaming in Cavafy's binder doesn't rename the file.
-
----
-
-### 6. Deploy to Vercel
+#### 4. Deploy to Vercel (optional)
 
 ```bash
 npx vercel
@@ -172,6 +188,22 @@ In the Vercel dashboard, add the same environment variables from `.env.local`, t
    - **Authorized JavaScript origins**: `https://your-app.vercel.app`
    - **Authorized redirect URIs**: `https://your-app.vercel.app/api/auth/callback/google`
 2. Set `NEXTAUTH_URL=https://your-app.vercel.app` in the Vercel environment variables
+
+---
+
+### macOS TLS fix (if needed)
+
+On macOS, Node.js may fail to verify SSL certificates if you have a VPN, iCloud Private Relay, or certain network extensions active. The `npm run dev` and `npm run dev:local` scripts already set `NODE_EXTRA_CA_CERTS` automatically, but you need to generate the cert bundle once:
+
+```bash
+security export -t certs -f pemseq \
+  -k /System/Library/Keychains/SystemRootCertificates.keychain \
+  > ~/.cavafy-ca-bundle.pem
+```
+
+You only need to do this once (or after a macOS update if the issue recurs). If `npm install` itself fails with a certificate error, run it as `NODE_EXTRA_CA_CERTS=~/.cavafy-ca-bundle.pem npm install`.
+
+**Linux/Windows:** Not needed — Node.js uses the system cert store by default on those platforms. Remove the `NODE_EXTRA_CA_CERTS=...` prefix from the `dev` and `dev:local` scripts in `package.json` if it causes problems.
 
 ---
 
@@ -233,15 +265,12 @@ $CAVAFY_VAULT/
     .cavafy/                  <- hidden from Obsidian
       project.json            <- binder tree, metadata, labels, statuses, plot grid
       snapshots/              <- snapshot copies (HTML)
-      trash/                  <- deleted items are moved here, not erased
     Manuscript/
       Chapter 1/
         Scene 1.md            <- Markdown; any YAML frontmatter you add is kept
     Characters/
     Research/
 ```
-
-Formatting maps to Obsidian Markdown: `**bold**`, `*italic*`, `~~strike~~`, `==highlight==`; underline is kept as `<u>…</u>`.
 
 ---
 
