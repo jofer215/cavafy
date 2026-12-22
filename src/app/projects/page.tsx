@@ -1,16 +1,15 @@
 // Cavafy — free novel writing software
 // Copyright (C) 2024  Joshua Ferris
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { auth } from "@/auth";
 import { redirect } from "next/navigation";
-import { listProjects } from "@/lib/google/drive";
+import { getBackend, isLocalMode } from "@/lib/storage";
 import { ProjectLibrary } from "@/components/workspace/ProjectLibrary";
 
 export default async function ProjectsPage() {
-  const session = await auth();
-  if (!session?.accessToken) redirect("/login");
+  const storage = await getBackend();
+  if (!storage) redirect("/login");
 
-  const projects = await listProjects(session.accessToken);
+  const projects = await storage.listProjects();
 
-  return <ProjectLibrary initialProjects={projects} />;
+  return <ProjectLibrary initialProjects={projects} localMode={isLocalMode()} />;
 }

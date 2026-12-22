@@ -11,9 +11,10 @@ import Typography from "@tiptap/extension-typography";
 import Highlight from "@tiptap/extension-highlight";
 import { BinderNode, collectDocuments, findNode } from "@/lib/project/schema";
 import { useProjectStore } from "@/store/project";
-import { useEffect, useRef, useCallback, useState, useMemo } from "react";
+import { useCallback, useState } from "react";
 import { Layers } from "lucide-react";
-import { docCache, pendingQueue } from "@/lib/cache/db";
+import { useDocumentSync } from "./useDocumentSync";
+import { ConflictBanner } from "./ConflictBanner";
 
 // One TipTap segment for a single document inside Union view
 function DocumentSegment({
@@ -27,27 +28,6 @@ function DocumentSegment({
   isLast: boolean;
   onWordCount: (id: string, wc: number) => void;
 }) {
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastSaved = useRef("");
-
-  const save = useCallback(
-    async (html: string) => {
-      if (!node.driveId || html === lastSaved.current) return;
-      lastSaved.current = html;
-      docCache.set({ driveId: node.driveId, projectId, content: html, savedAt: new Date().toISOString() });
-      const url = `/api/projects/${projectId}/documents/${node.driveId}`;
-      try {
-        await fetch(url, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content: html }) });
-      } catch {
-        pendingQueue.push({ url, method: "PUT", body: JSON.stringify({ content: html }), createdAt: new Date().toISOString() });
-        window.dispatchEvent(new CustomEvent("cavafy:pending-writes-changed"));
-      }
-    },
-    [node.driveId, projectId]
-  );
-  const saveRef = useRef(save);
-  useMemo(() => { saveRef.current = save; }, [save]);
-
   const editor = useEditor({
     extensions: [
       StarterKit,
@@ -59,42 +39,14 @@ function DocumentSegment({
     editorProps: { attributes: { class: "focus:outline-none" } },
     onUpdate({ editor }) {
       onWordCount(node.id, editor.storage.characterCount.words());
-      if (saveTimer.current) clearTimeout(saveTimer.current);
-      saveTimer.current = setTimeout(() => save(editor.getHTML()), 1500);
     },
   });
 
-  useEffect(() => {
-    if (!editor || !node.driveId) return;
-    let cancelled = false;
-
-    const applyContent = (content: string) => {
-      if (cancelled || !content) return;
-      editor.commands.setContent(content);
-      lastSaved.current = content;
-      onWordCount(node.id, editor.storage.characterCount.words());
-    };
-
-    fetch(`/api/projects/${projectId}/documents/${node.driveId}`)
-      .then((r) => r.json())
-      .then(({ content }) => {
-        applyContent(content);
-        if (content) docCache.set({ driveId: node.driveId!, projectId, content, savedAt: new Date().toISOString() });
-      })
-      .catch(async () => {
-        const cached = await docCache.get(node.driveId!);
-        if (cached) applyContent(cached.content);
-      });
-
-    return () => { cancelled = true; };
-  }, [node.driveId, projectId, editor]);
-
-  useEffect(() => {
-    return () => {
-      if (saveTimer.current) clearTimeout(saveTimer.current);
-      if (editor) saveRef.current(editor.getHTML());
-    };
-  }, [editor]);
+  // Load, autosave, and detect edits made outside Cavafy
+  const reportWordCount = useCallback(() => {
+    if (editor) onWordCount(node.id, editor.storage.characterCount.words());
+  }, [editor, node.id, onWordCount]);
+  const sync = useDocumentSync({ projectId, docRef: node.driveId, editor, onLoaded: reportWordCount });
 
   return (
     <div className="union-segment">
@@ -111,6 +63,18 @@ function DocumentSegment({
         </span>
         <div className="flex-1 h-px" style={{ backgroundColor: "var(--border-soft)" }} />
       </div>
+
+      {(sync.conflict || sync.notice) && (
+        <div className="px-16 pb-3" style={{ maxWidth: 720, margin: "0 auto" }}>
+          <ConflictBanner
+            conflict={sync.conflict}
+            notice={sync.notice}
+            onUseFile={sync.resolveUseFile}
+            onKeepMine={sync.resolveKeepMine}
+            onDismissNotice={sync.dismissNotice}
+          />
+        </div>
+      )}
 
       {/* Editor */}
       <div style={{ maxWidth: 720, margin: "0 auto" }}>

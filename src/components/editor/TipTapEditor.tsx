@@ -9,8 +9,9 @@ import Placeholder from "@tiptap/extension-placeholder";
 import CharacterCount from "@tiptap/extension-character-count";
 import Typography from "@tiptap/extension-typography";
 import Highlight from "@tiptap/extension-highlight";
-import { useEffect, useCallback, useRef, useMemo } from "react";
-import { docCache, pendingQueue } from "@/lib/cache/db";
+import { useEffect, useCallback } from "react";
+import { useDocumentSync } from "./useDocumentSync";
+import { ConflictBanner } from "./ConflictBanner";
 
 interface TipTapEditorProps {
   docId: string;
@@ -20,34 +21,6 @@ interface TipTapEditorProps {
 }
 
 export function TipTapEditor({ docId, projectId, title, onWordCountChange }: TipTapEditorProps) {
-  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const lastSavedContent = useRef<string>("");
-
-  const saveContent = useCallback(
-    async (html: string) => {
-      if (html === lastSavedContent.current) return;
-      lastSavedContent.current = html;
-      // Always update local cache immediately so offline reads are fresh
-      docCache.set({ driveId: docId, projectId, content: html, savedAt: new Date().toISOString() });
-      const url = `/api/projects/${projectId}/documents/${docId}`;
-      try {
-        await fetch(url, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ content: html }),
-        });
-      } catch {
-        // Offline — queue for sync when back online
-        pendingQueue.push({ url, method: "PUT", body: JSON.stringify({ content: html }), createdAt: new Date().toISOString() });
-        window.dispatchEvent(new CustomEvent("cavafy:pending-writes-changed"));
-      }
-    },
-    [docId, projectId]
-  );
-  // Keep a ref so the unmount cleanup always calls the latest version
-  const saveContentRef = useRef(saveContent);
-  useMemo(() => { saveContentRef.current = saveContent; }, [saveContent]);
-
   const editor = useEditor({
     extensions: [
       StarterKit,
@@ -60,43 +33,16 @@ export function TipTapEditor({ docId, projectId, title, onWordCountChange }: Tip
       attributes: { class: "focus:outline-none" },
     },
     onUpdate({ editor }) {
-      const wc = editor.storage.characterCount.words();
-      onWordCountChange?.(wc);
-
-      if (saveTimer.current) clearTimeout(saveTimer.current);
-      saveTimer.current = setTimeout(() => {
-        saveContent(editor.getHTML());
-      }, 1500);
+      onWordCountChange?.(editor.storage.characterCount.words());
     },
   });
 
-  // Load content — try Drive first, fall back to IndexedDB cache
-  useEffect(() => {
-    if (!editor || !docId) return;
-    let cancelled = false;
-
-    const applyContent = (content: string) => {
-      if (cancelled || !content) return;
-      editor.commands.setContent(content);
-      lastSavedContent.current = content;
-      onWordCountChange?.(editor.storage.characterCount.words());
-    };
-
-    fetch(`/api/projects/${projectId}/documents/${docId}`)
-      .then((r) => r.json())
-      .then(({ content }) => {
-        applyContent(content);
-        // Freshen the cache on every successful load
-        if (content) docCache.set({ driveId: docId, projectId, content, savedAt: new Date().toISOString() });
-      })
-      .catch(async () => {
-        const cached = await docCache.get(docId);
-        if (cached) applyContent(cached.content);
-        else console.warn("Document not in cache and Drive unreachable:", docId);
-      });
-
-    return () => { cancelled = true; };
-  }, [docId, projectId, editor]);
+  // Load, autosave, and detect edits made outside Cavafy
+  const reportWordCount = useCallback(() => {
+    if (editor) onWordCountChange?.(editor.storage.characterCount.words());
+  }, [editor, onWordCountChange]);
+  const sync = useDocumentSync({ projectId, docRef: docId, editor, onLoaded: reportWordCount });
+  const { replaceContent } = sync;
 
   // Respond to snapshot HTML requests from SnapshotsPanel
   useEffect(() => {
@@ -112,26 +58,10 @@ export function TipTapEditor({ docId, projectId, title, onWordCountChange }: Tip
 
   // Listen for snapshot restore events dispatched by SnapshotsPanel
   useEffect(() => {
-    if (!editor) return;
-    const handler = (e: Event) => {
-      const html = (e as CustomEvent<string>).detail;
-      editor.commands.setContent(html);
-      lastSavedContent.current = "";
-      saveContentRef.current(html);
-    };
+    const handler = (e: Event) => replaceContent((e as CustomEvent<string>).detail);
     window.addEventListener("cavafy:restore-content", handler);
     return () => window.removeEventListener("cavafy:restore-content", handler);
-  }, [editor]);
-
-  // Flush pending save on unmount
-  useEffect(() => {
-    return () => {
-      if (saveTimer.current) {
-        clearTimeout(saveTimer.current);
-        if (editor) saveContentRef.current(editor.getHTML());
-      }
-    };
-  }, [editor]);
+  }, [replaceContent]);
 
   return (
     <div className="flex flex-col h-full overflow-hidden">
@@ -146,6 +76,17 @@ export function TipTapEditor({ docId, projectId, title, onWordCountChange }: Tip
         >
           {title}
         </h1>
+        {(sync.conflict || sync.notice) && (
+          <div className="mt-3">
+            <ConflictBanner
+              conflict={sync.conflict}
+              notice={sync.notice}
+              onUseFile={sync.resolveUseFile}
+              onKeepMine={sync.resolveKeepMine}
+              onDismissNotice={sync.dismissNotice}
+            />
+          </div>
+        )}
       </div>
 
       {/* Editor */}

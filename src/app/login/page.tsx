@@ -4,12 +4,15 @@
 import { signIn } from "@/auth";
 import { BookOpen } from "lucide-react";
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { isLocalMode } from "@/lib/storage/mode";
 
 interface Props {
   searchParams: Promise<{ error?: string; callbackUrl?: string }>;
 }
 
 export default async function LoginPage({ searchParams }: Props) {
+  if (isLocalMode()) redirect("/projects");
   const { error, callbackUrl } = await searchParams;
   const redirectTo = callbackUrl ?? "/projects";
   const sessionExpired = error === "session_expired";

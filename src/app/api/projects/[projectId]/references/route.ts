@@ -2,8 +2,7 @@
 // Copyright (C) 2024  Joshua Ferris
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/auth";
-import { loadProject } from "@/lib/google/drive";
+import { getBackend, unauthorized } from "@/lib/storage";
 import { findNode, collectDocuments, TagCategory, TAG_CATEGORIES } from "@/lib/project/schema";
 
 // Returns a map: tagValue → [{ nodeId, nodeTitle, category }]
@@ -13,13 +12,11 @@ export type ReferenceIndex = Record<string, ReferenceEntry[]>;
 type Params = { params: Promise<{ projectId: string }> };
 
 export async function GET(_req: NextRequest, { params }: Params) {
-  const session = await auth();
-  if (!session?.accessToken) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  const storage = await getBackend();
+  if (!storage) return unauthorized();
 
   const { projectId } = await params;
-  const project = await loadProject(session.accessToken, projectId);
+  const project = await storage.loadProject(projectId);
   if (!project) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   // Build an index: tagValue → list of documents that reference it, by category

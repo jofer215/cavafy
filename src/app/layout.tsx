@@ -4,6 +4,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Open_Sans } from "next/font/google";
 import { auth } from "@/auth";
+import { isLocalMode } from "@/lib/storage/mode";
 import { SessionProvider } from "@/components/auth/SessionProvider";
 import "./globals.css";
 
@@ -25,7 +26,7 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const session = await auth();
+  const session = isLocalMode() ? null : await auth();
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${openSans.variable} h-full`}>
       <body className="h-full antialiased">

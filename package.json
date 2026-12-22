@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "NODE_EXTRA_CA_CERTS=$HOME/.cavafy-ca-bundle.pem next dev",
+    "dev:local": "NODE_EXTRA_CA_CERTS=$HOME/.cavafy-ca-bundle.pem CAVAFY_MODE=local next dev -H 127.0.0.1",
     "build": "next build",
     "start": "next start",
     "lint": "eslint"
@@ -24,11 +25,13 @@
     "clsx": "^2.1.1",
     "googleapis": "^172.0.0",
     "lucide-react": "^1.16.0",
+    "marked": "^18.4.2",
     "next": "16.2.6",
     "next-auth": "^5.0.0-beta.31",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "tailwind-merge": "^3.6.0",
+    "turndown": "^7.2.5",
     "zustand": "^5.0.13"
   },
   "devDependencies": {
@@ -36,6 +39,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/turndown": "^5.0.6",
     "eslint": "^9",
     "eslint-config-next": "16.2.6",
     "tailwindcss": "^4",

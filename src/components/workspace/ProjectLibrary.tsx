@@ -13,9 +13,11 @@ import { signOut } from "next-auth/react";
 
 interface ProjectLibraryProps {
   initialProjects: ProjectData[];
+  /** Local vault mode: there is no account, so no sign-out. */
+  localMode?: boolean;
 }
 
-export function ProjectLibrary({ initialProjects }: ProjectLibraryProps) {
+export function ProjectLibrary({ initialProjects, localMode = false }: ProjectLibraryProps) {
   const [projects, setProjects] = useState(initialProjects);
   const [showNew, setShowNew] = useState(false);
   const [newName, setNewName] = useState("");
@@ -68,13 +70,13 @@ export function ProjectLibrary({ initialProjects }: ProjectLibraryProps) {
             Cavafy
           </span>
         </div>
-        <button
+        {!localMode && <button
           onClick={() => signOut({ callbackUrl: "/login" })}
           className="text-xs px-3 py-1.5 rounded-lg hover:bg-[var(--bg-panel)] transition-colors"
           style={{ color: "var(--text-muted)" }}
         >
           Sign out
-        </button>
+        </button>}
       </header>
 
       <main className="flex-1 px-8 py-10 max-w-4xl mx-auto w-full">
