@@ -1,7 +1,7 @@
 // Cavafy — free novel writing software
 // Copyright (C) 2024  Joshua Ferris
 // SPDX-License-Identifier: GPL-3.0-or-later
-import type { ProjectData } from "@/lib/project/schema";
+import type { BinderNode, ProjectData } from "@/lib/project/schema";
 
 /**
  * An opaque handle to a file or folder in a storage backend.
@@ -43,8 +43,11 @@ export interface StorageBackend {
   // ── Projects ──────────────────────────────────────────────────────────
   listProjects(): Promise<ProjectData[]>;
   loadProject(projectId: string): Promise<ProjectData | null>;
-  /** Creates the project and its default binder items, then saves its metadata. */
-  createProject(name: string): Promise<ProjectData>;
+  /**
+   * Creates the project and its binder items (the defaults unless `binder` is
+   * given), then saves its metadata.
+   */
+  createProject(name: string, binder?: BinderNode[]): Promise<ProjectData>;
   /** Persists project metadata into the project's root (`project.driveRootId`). */
   saveProject(project: ProjectData): Promise<void>;
 

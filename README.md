@@ -13,6 +13,7 @@ Your work stays yours, in one of two places:
 
 - **Two ways to store your work** — local Markdown files (Obsidian-compatible, no account) or your own Google Drive (sign in with Google)
 - **Obsidian-friendly** — scenes are `.md` files with frontmatter kept intact; edit the same scene in Obsidian and Cavafy without losing either side's changes
+- **Scrivener import** — bring in a `.scriv` folder or zip: binder, text, synopses, notes, labels, statuses and keywords; character and place sheets become Pieces (new, not yet tested on many real projects)
 - **Binder** — collapsible tree (folders, chapters, scenes) with drag-to-reorder, rename, active/inactive toggle, archive folder, and label color-coding
 - **TipTap editor** — prose editor with auto-save every 1.5s; in Google Drive mode documents are native Google Docs editable from any browser
 - **Union view** — select a folder to read all its scenes as one continuous scroll

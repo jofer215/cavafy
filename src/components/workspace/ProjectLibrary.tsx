@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BookOpen, Plus, Loader2 } from "lucide-react";
 import { signOut } from "next-auth/react";
+import { ScrivenerImport } from "./ScrivenerImport";
 
 interface ProjectLibraryProps {
   initialProjects: ProjectData[];
@@ -92,6 +93,8 @@ export function ProjectLibrary({ initialProjects, localMode = false }: ProjectLi
             <Plus size={16} /> New Project
           </button>
         </div>
+
+        <ScrivenerImport />
 
         {/* New project form */}
         {showNew && (

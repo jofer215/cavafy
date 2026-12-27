@@ -2,7 +2,7 @@
 // Copyright (C) 2024  Joshua Ferris
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { google, drive_v3 } from "googleapis";
-import { createDefaultProject, ProjectData } from "@/lib/project/schema";
+import { createDefaultProject, BinderNode, ProjectData } from "@/lib/project/schema";
 import { materializeBinder } from "./shared";
 import type { DocumentContent, StorageBackend, StorageRef } from "./types";
 
@@ -60,7 +60,7 @@ export class GoogleDriveBackend implements StorageBackend {
     return projects.find((p) => p.id === projectId) ?? null;
   }
 
-  async createProject(name: string): Promise<ProjectData> {
+  async createProject(name: string, binder?: BinderNode[]): Promise<ProjectData> {
     const rootId = await this.getOrCreateCavafyRoot();
 
     const folderRes = await this.drive.files.create({
@@ -78,7 +78,7 @@ export class GoogleDriveBackend implements StorageBackend {
     const projectData = createDefaultProject(projectId, name, folderId);
 
     // Mirror binder structure into Drive: create subfolders and documents recursively
-    projectData.binder = await materializeBinder(this, projectData.binder, folderId);
+    projectData.binder = await materializeBinder(this, binder ?? projectData.binder, folderId);
 
     await this.saveProject(projectData);
     return projectData;

@@ -5,7 +5,7 @@ import { promises as fs, existsSync, statSync, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
-import { createDefaultProject, ProjectData } from "@/lib/project/schema";
+import { createDefaultProject, BinderNode, ProjectData } from "@/lib/project/schema";
 import { htmlToMarkdown, markdownToHtml, splitFrontmatter } from "./markdown";
 import { materializeBinder } from "./shared";
 import { ConflictError, type DocumentContent, type StorageBackend, type StorageRef } from "./types";
@@ -70,14 +70,14 @@ export class VaultBackend implements StorageBackend {
     return projects.find((p) => p.id === projectId) ?? null;
   }
 
-  async createProject(name: string): Promise<ProjectData> {
+  async createProject(name: string, binder?: BinderNode[]): Promise<ProjectData> {
     const dir = await this.uniquePath(this.root, safeName(name), "");
     await fs.mkdir(dir);
     await fs.mkdir(path.join(dir, META_DIR));
     const rootRef = this.toRef(dir);
 
     const project = createDefaultProject(randomUUID(), name, rootRef);
-    project.binder = await materializeBinder(this, project.binder, rootRef);
+    project.binder = await materializeBinder(this, binder ?? project.binder, rootRef);
     await this.saveProject(project);
     return project;
   }
