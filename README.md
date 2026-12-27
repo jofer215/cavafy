@@ -13,13 +13,14 @@ Your work stays yours, in one of two places:
 
 - **Two ways to store your work** — local Markdown files (Obsidian-compatible, no account) or your own Google Drive (sign in with Google)
 - **Obsidian-friendly** — scenes are `.md` files with frontmatter kept intact; edit the same scene in Obsidian and Cavafy without losing either side's changes
-- **Scrivener import** — bring in a `.scriv` folder or zip: binder, text, synopses, notes, labels, statuses and keywords; character and place sheets become Pieces (new, not yet tested on many real projects)
-- **Binder** — collapsible tree (folders, chapters, scenes) with drag-to-reorder, rename, active/inactive toggle, archive folder, and label color-coding
+- **Scrivener import** — create a new project from a `.scriv` folder or zip (see [Importing from Scrivener](#importing-from-scrivener))
+- **Binder** — collapsible tree (folders, chapters, scenes) with rename, delete, active/inactive toggle, archive folder, and label color-coding
 - **TipTap editor** — prose editor with auto-save every 1.5s; in Google Drive mode documents are native Google Docs editable from any browser
+- **Focus mode** — press Esc in the editor; the surrounding controls fade while you're idle and return when you move the mouse
 - **Union view** — select a folder to read all its scenes as one continuous scroll
 - **Inspector** — per-document status, label, synopsis, notes, tags, references, and snapshots
 - **Tags & References** — `@pov`, `@char`, `@location`, `@plot` etc. per scene; References panel shows every scene a tag value appears in
-- **Pieces** — world-building records for characters, places, and objects; board view, detailed list, relations, and "Appears In" linking to tagged scenes
+- **Pieces** — world-building records for characters, places, and objects; board view, detailed list, relations, and "Appears In" linking to scenes that tag the name or mention it in their synopsis
 - **Plot Grid** — matrix of plot lines × scenes with per-cell notes
 - **Corkboard** — index card view per folder; drag to reorder scenes
 - **Outliner** — spreadsheet table: Title, Status, Label, Words, Synopsis, POV, Characters, Location
@@ -30,11 +31,13 @@ Your work stays yours, in one of two places:
 - **PWA** — installable on macOS, iPadOS, Linux; works in any browser without install
 - **Google Workspace Marketplace** — installable from the Workspace app launcher
 
+**Note on `Characters` and `Places` folders:** the first time Cavafy opens a project, documents directly inside folders with these names are turned into Pieces and removed from the binder. Only their titles are carried over. The files and their text stay where they were.
+
 ## Roadmap
 
 ### Phase 2 — Organization & Views ✅ Complete
 - Corkboard, Outliner, Plot Grid
-- Type color-coding in binder
+- Label color-coding in binder
 - Union view (continuous multi-document scroll)
 - Snapshots, Collections, Daily word count goals
 - Pieces — world-building records (characters, places, objects, and custom types)
@@ -42,7 +45,7 @@ Your work stays yours, in one of two places:
 - Google Workspace Marketplace listing
 
 ### Phase 3 — Writing Experience ← Current
-- [ ] Distraction-free mode — chrome fades as you type, returns on mouse move
+- [x] Focus mode — controls fade while idle, return on mouse move
 - [ ] Document merge — right-click folder → merge children into one doc
 - [ ] Split screen — two editor panels side by side
 - [ ] Dialogue Focus — fade non-speech text to gray
@@ -51,7 +54,7 @@ Your work stays yours, in one of two places:
 ### Phase 4 — Power Features
 - [ ] Compile & Export → PDF, DOCX, ePub
 - [ ] Templates root folder
-- [ ] Writing statistics — word count history, session tracking, daily goals calendar
+- [ ] Writing statistics — session tracking and history beyond the current streak calendar
 - [ ] To-Do List — tasks scoped to chapter, manuscript, or project
 - [ ] Research Board — collect reference material, links, and images per project
 - [ ] Planning Board — outlining and story structure tools
@@ -76,7 +79,7 @@ Cavafy runs in one of two modes. Pick one:
 | Use from | This computer's browser | Any device, or deploy for others |
 | Status | Experimental | Stable |
 
-Both need **Node.js 18+** and npm, and start the same way:
+Both need **Node.js 20.9+** (required by Next.js 16) and npm, and start the same way:
 
 ```bash
 git clone https://github.com/jofer215/cavafy.git
@@ -208,13 +211,26 @@ You only need to do this once (or after a macOS update if the issue recurs). If 
 
 ---
 
+## Importing from Scrivener
+
+On the Projects page, choose **Import from Scrivener**, then pick the `.scriv` folder or a zip of it (on a Mac: right-click the project, **Compress**). Close the project in Scrivener first. Cavafy creates a new project and leaves your original alone.
+
+- **Comes across:** the binder, text (bold, italic, underline, strikethrough), synopses, document notes, custom metadata (added to notes), labels, statuses and keywords. Folders named Characters or Places (also Character Sketches, Locations, Settings) become Pieces.
+- **Left out:** images, PDFs and web pages (you are told which), Trash, template sheets, snapshots, collections and other formatting.
+- **Not yet verified:** this is new and has only been tested with a small made-up project. Try a copy of yours and check comments and footnotes in particular.
+- **Size:** the text to import must be under about 9 MB. Hosted deployments may have lower limits or time out.
+
+Scrivener 1 projects must first be opened and converted in Scrivener 3.
+
+---
+
 ## Project structure
 
 ```
 src/
   app/                        # Next.js App Router pages and API routes
     [projectId]/              # Main workspace (editor, corkboard, outliner, plot-grid, pieces, collections)
-    api/projects/             # REST API (projects CRUD, document read/write, snapshots)
+    api/projects/             # REST API (projects, import, document read/write, snapshots)
     login/                    # Sign-in page
     privacy/ terms/           # Required for Workspace Marketplace listing
     drive-open/               # Google Drive "Open With" handler
@@ -234,6 +250,7 @@ src/
       google-drive.ts         #   Google Drive (hosted mode)
       vault.ts                #   Local folder of Markdown files (local mode)
       markdown.ts             #   Editor HTML <-> Markdown conversion
+    import/                   # Importing from other apps (Scrivener)
     pieces/migration.ts       # One-time migration: Characters/Places folders → Pieces
     project/schema.ts         # TypeScript types for all project data
   store/project.ts            # Zustand store
@@ -243,7 +260,7 @@ src/
 
 ## Data model (Google Drive layout)
 
-All data lives in the user's own Google Drive — Cavafy never stores your writing on its own servers.
+In Google Drive mode, projects are stored in your own Google Drive. Cavafy has no database of its own.
 
 ```
 My Drive/
@@ -292,13 +309,15 @@ $CAVAFY_VAULT/
 
 ## Contributing
 
-PRs welcome. Open an issue first for anything substantial. The plan file at `.claude/plans/` has the full feature roadmap if you want context on what's coming next.
+PRs welcome. Open an issue first for anything substantial. See [CONTRIBUTING.md](CONTRIBUTING.md) and the roadmap above.
 
 ## License
 
 GPL v3. Cavafy is free software: you can run it, study it, modify it, and distribute modified versions under the same license.
 
-**A note on software freedom:** Cavafy currently requires Google Drive for storage, which is a dependency on a proprietary service. This is an acknowledged limitation — it means users cannot run a fully free stack without relying on Google's closed infrastructure. Support for self-hosted and local storage backends is a planned future goal, so that Cavafy can be run entirely on free software.
+**A note on software freedom:** Google Drive mode depends on a proprietary service. Local mode stores your work as files on your own computer and needs no Google account (it is still experimental, and fonts are fetched from Google Fonts when the app starts). Self-hosted storage is a planned goal.
+
+Parts of the Scrivener import are adapted from StoryLine under the MIT License; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ---
 
