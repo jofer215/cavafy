@@ -16,7 +16,8 @@ import { CorkboardView } from "@/components/corkboard/Corkboard";
 import { OutlinerView } from "@/components/outliner/Outliner";
 import { CollectionsView } from "@/components/collections/CollectionsView";
 import { PiecesView } from "@/components/pieces/PiecesView";
-import { migrateBinderFoldersToPieces } from "@/lib/pieces/migration";
+import { documentsToMigrate, migrateBinderFoldersToPieces } from "@/lib/pieces/migration";
+import { readDocumentTexts } from "@/lib/pieces/read-texts";
 import { BookOpen, BookMarked, ChevronLeft, PanelLeft, PanelRight, Grid3x3, FileText, LayoutGrid, Table2, Layers, Maximize2, Minimize2 } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
@@ -42,11 +43,17 @@ export function WorkspaceShell({ initialProject, initialView = "editor" }: Works
     setProject(initialProject);
 
     // Run one-time migration of Characters + Places folders → Pieces
-    const migrated = migrateBinderFoldersToPieces(initialProject);
-    if (migrated) {
-      setProject(migrated);
-      save();
-    }
+    // Document text is read first; the result is applied to the project as it
+    // is then, so edits made while reading are kept.
+    void readDocumentTexts(initialProject.id, documentsToMigrate(initialProject)).then((texts) => {
+      const current = useProjectStore.getState().project;
+      if (current?.id !== initialProject.id) return;
+      const migrated = migrateBinderFoldersToPieces(current, texts);
+      if (migrated) {
+        setProject(migrated);
+        save();
+      }
+    });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialProject]);
 

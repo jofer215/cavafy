@@ -9,8 +9,21 @@ const MIGRATE_FOLDERS: Record<string, string> = {
   Places: "place",
 };
 
-function makeDescriptionNote(): PieceNote {
-  return { id: generateId(), title: "Description", body: "" };
+function makeDescriptionNote(body: string): PieceNote {
+  return { id: generateId(), title: "Description", body };
+}
+
+/** The documents this migration will turn into Pieces, so their text can be read first. */
+export function documentsToMigrate(project: ProjectData): BinderNode[] {
+  if (project.migrations?.placesImported) return [];
+  const found: BinderNode[] = [];
+  const scan = (node: BinderNode) => {
+    if (node.type !== "folder" || !node.children) return;
+    if (MIGRATE_FOLDERS[node.title]) found.push(...node.children.filter((c) => c.type === "document"));
+    node.children.forEach(scan);
+  };
+  project.binder.forEach(scan);
+  return found;
 }
 
 function removeNodes(nodes: BinderNode[], idsToRemove: Set<string>): BinderNode[] {
@@ -19,8 +32,16 @@ function removeNodes(nodes: BinderNode[], idsToRemove: Set<string>): BinderNode[
     .map((n) => n.children ? { ...n, children: removeNodes(n.children, idsToRemove) } : n);
 }
 
-export function migrateBinderFoldersToPieces(project: ProjectData): ProjectData | null {
+/**
+ * `texts` holds the plain text of each document, by binder node ID. Returns null
+ * (change nothing) if already migrated or if any document's text is missing.
+ */
+export function migrateBinderFoldersToPieces(
+  project: ProjectData,
+  texts: Map<string, string>
+): ProjectData | null {
   if (project.migrations?.placesImported) return null;
+  if (documentsToMigrate(project).some((d) => !texts.has(d.id))) return null;
 
   const newPieces: Piece[] = [];
   const migratedNodeIds = new Set<string>();
@@ -31,12 +52,14 @@ export function migrateBinderFoldersToPieces(project: ProjectData): ProjectData 
     const pieceType = MIGRATE_FOLDERS[node.title];
     if (pieceType) {
       node.children.filter((c) => c.type === "document").forEach((doc) => {
+        const meta = project.metadata[doc.id];
+        const description = [meta?.synopsis, texts.get(doc.id), meta?.notes].filter(Boolean).join("\n\n");
         newPieces.push({
           id: generateId(),
           name: doc.title,
           alternativeNames: [],
           pieceType,
-          pieceNotes: [makeDescriptionNote()],
+          pieceNotes: [makeDescriptionNote(description)],
           tags: [],
           relations: [],
           createdAt: Date.now(),
