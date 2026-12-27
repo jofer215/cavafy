@@ -15,7 +15,7 @@ export async function GET(_req: NextRequest, { params }: Params) {
     return NextResponse.json({ content: html, version });
   } catch (e) {
     console.error(`Failed to load document ${docId}:`, e);
-    return NextResponse.json({ content: "" });
+    return NextResponse.json({ content: "", failed: true });
   }
 }
 

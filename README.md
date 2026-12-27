@@ -31,7 +31,7 @@ Your work stays yours, in one of two places:
 - **PWA** — installable on macOS, iPadOS, Linux; works in any browser without install
 - **Google Workspace Marketplace** — installable from the Workspace app launcher
 
-**Note on `Characters` and `Places` folders:** the first time Cavafy opens a project, documents directly inside folders with these names are turned into Pieces and removed from the binder. Only their titles are carried over. The files and their text stay where they were.
+**Note on `Characters` and `Places` folders:** the first time Cavafy opens a project, documents directly inside folders with these names are turned into Pieces and removed from the binder. Their titles, text, synopses and notes are carried over as plain text, and the original files stay where they were. If any of those documents can't be read, nothing is moved until a later visit.
 
 ## Roadmap
 
